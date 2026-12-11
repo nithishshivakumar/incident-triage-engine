@@ -11,3 +11,11 @@ Production Alert ──► Query Embedding ──► Hybrid Search (service_name
                                                     │
                                                     ▼
                                     Gemini Structured Outputs + Fallback Chain ──► TriageOutput JSON
+
+## Quickstart
+
+### 1. Clone the Repository & Start PostgreSQL (`pgvector`)
+```bash
+git clone
+cd incident-triage-engine
+docker compose up -d
