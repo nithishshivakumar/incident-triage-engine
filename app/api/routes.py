@@ -3,11 +3,14 @@ import psycopg
 from pgvector.psycopg import register_vector
 
 from app.core.config import settings
+from app.schemas.incident import IncidentAlert, TriageOutput
 from app.schemas.runbook import RunbookIngestRequest, RunbookIngestResponse
 from app.services.chunker import chunk_markdown_runbook
 from app.services.embedder import embed_text
+from app.services.retriever import retrieve_relevant_chunks
+from app.services.triager import generate_triage
 
-router = APIRouter(prefix="/api/v1", tags=["runbooks"])
+router = APIRouter(prefix="/api/v1", tags=["triage-engine"])
 
 
 @router.post("/runbooks/ingest", response_model=RunbookIngestResponse)
@@ -20,7 +23,6 @@ def ingest_runbook(payload: RunbookIngestRequest):
         register_vector(conn)
         with conn.cursor() as cur:
             for chunk in chunks:
-                # Include heading + content so the embedding captures full section context
                 text_to_embed = f"{payload.title} - {chunk.section_heading}\n{chunk.content}"
                 embedding = embed_text(text_to_embed, task_type="RETRIEVAL_DOCUMENT")
                 cur.execute(
@@ -41,3 +43,9 @@ def ingest_runbook(payload: RunbookIngestRequest):
         conn.commit()
 
     return RunbookIngestResponse(title=payload.title, chunks_created=len(chunks))
+
+
+@router.post("/triage", response_model=TriageOutput)
+def triage_incident(alert: IncidentAlert):
+    chunks = retrieve_relevant_chunks(alert, top_k=3)
+    return generate_triage(alert, chunks)
