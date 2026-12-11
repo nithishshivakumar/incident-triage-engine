@@ -5,13 +5,9 @@ from pgvector.psycopg import register_vector
 from app.core.config import settings
 from app.schemas.runbook import RunbookIngestRequest, RunbookIngestResponse
 from app.services.chunker import chunk_markdown_runbook
+from app.services.embedder import embed_text
 
 router = APIRouter(prefix="/api/v1", tags=["runbooks"])
-
-
-def get_dummy_embedding(text: str, dim: int = 1536) -> list[float]:
-    """Placeholder vector until we wire up a real embedding model."""
-    return [0.0] * dim
 
 
 @router.post("/runbooks/ingest", response_model=RunbookIngestResponse)
@@ -24,7 +20,9 @@ def ingest_runbook(payload: RunbookIngestRequest):
         register_vector(conn)
         with conn.cursor() as cur:
             for chunk in chunks:
-                embedding = get_dummy_embedding(chunk.content)
+                # Include heading + content so the embedding captures full section context
+                text_to_embed = f"{payload.title} - {chunk.section_heading}\n{chunk.content}"
+                embedding = embed_text(text_to_embed, task_type="RETRIEVAL_DOCUMENT")
                 cur.execute(
                     """
                     INSERT INTO runbook_chunks (
